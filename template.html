@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>__PR_NUMBER__ Review Quiz — __PR_TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --surface:#0f1117;
+  --surface-raised:#1a1d27;
+  --surface-hover:#242838;
+  --border:#2a2e3a;
+  --text:#e4e4e7;
+  --text-muted:#9ca3af;
+  --accent:#6c8aff;
+  --accent-dim:rgba(108,138,255,.12);
+  --correct:#4ade80;
+  --correct-dim:rgba(74,222,128,.12);
+  --wrong:#f87171;
+  --wrong-dim:rgba(248,113,113,.12);
+  --lvl1:#6c8aff;
+  --lvl2:#f59e0b;
+  --lvl3:#ef4444;
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:var(--surface);
+  color:var(--text);
+  line-height:1.6;
+  min-height:100vh;
+}
+h1,h2,h3,h4{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:600;line-height:1.3}
+code,.mono{font-family:'JetBrains Mono',monospace;font-size:.9em}
+
+.container{max-width:860px;margin:0 auto;padding:2rem 1.5rem}
+
+/* Header */
+.header{text-align:center;margin-bottom:2.5rem;padding-bottom:2rem;border-bottom:1px solid var(--border)}
+.header__badge{
+  display:inline-block;
+  padding:.25rem .75rem;
+  border-radius:999px;
+  font-size:.75rem;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  background:var(--accent-dim);
+  color:var(--accent);
+  margin-bottom:1rem;
+}
+.header__pr-number{font-size:1rem;color:var(--text-muted);margin-bottom:.25rem}
+.header__title{font-size:1.75rem;margin-bottom:1rem}
+.header__link{color:var(--accent);text-decoration:none;font-size:.9rem}
+.header__link:hover{text-decoration:underline}
+
+/* PR Context panel */
+.context{
+  background:var(--surface-raised);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:1.5rem;
+  margin-bottom:2rem;
+}
+.context__heading{font-size:1rem;margin-bottom:1rem;color:var(--text-muted)}
+.context__description{font-size:.9rem;color:var(--text-muted);margin-bottom:1rem;line-height:1.7}
+.context__files{list-style:none;margin-bottom:.5rem}
+.context__files li{padding:.25rem 0;font-size:.85rem}
+.context__files a{color:var(--accent);text-decoration:none}
+.context__files a:hover{text-decoration:underline}
+.file-status{
+  display:inline-block;
+  font-size:.65rem;
+  font-weight:600;
+  text-transform:uppercase;
+  padding:.1rem .4rem;
+  border-radius:4px;
+  margin-left:.5rem;
+}
+.file-status--added{background:var(--correct-dim);color:var(--correct)}
+.file-status--modified{background:var(--accent-dim);color:var(--accent)}
+.file-status--removed,.file-status--deleted{background:var(--wrong-dim);color:var(--wrong)}
+.file-status--renamed{background:rgba(245,158,11,.12);color:var(--lvl2)}
+.context__issue{font-size:.9rem;margin-top:.75rem}
+.context__issue a{color:var(--accent);text-decoration:none}
+
+/* Controls */
+.controls{
+  display:flex;
+  gap:.75rem;
+  flex-wrap:wrap;
+  margin-bottom:2rem;
+  align-items:center;
+}
+.controls__label{font-size:.8rem;color:var(--text-muted);margin-right:.25rem}
+.filter-btn{
+  padding:.4rem .85rem;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:transparent;
+  color:var(--text-muted);
+  font-size:.8rem;
+  font-family:'Inter',sans-serif;
+  cursor:pointer;
+  transition:all .15s;
+}
+.filter-btn:hover{border-color:var(--accent);color:var(--text)}
+.filter-btn.active{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+
+/* Score */
+.score-bar{
+  display:flex;
+  align-items:center;
+  gap:1rem;
+  padding:1rem 1.5rem;
+  background:var(--surface-raised);
+  border:1px solid var(--border);
+  border-radius:12px;
+  margin-bottom:2rem;
+  font-size:.9rem;
+}
+.score-bar__label{color:var(--text-muted)}
+.score-bar__value{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.25rem}
+.score-bar__pct{color:var(--text-muted);margin-left:auto;font-size:.85rem}
+
+/* Question card */
+.question{
+  background:var(--surface-raised);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:1.5rem;
+  margin-bottom:1.25rem;
+  transition:border-color .2s;
+}
+.question.answered-correct{border-color:var(--correct)}
+.question.answered-wrong{border-color:var(--wrong)}
+.question__meta{display:flex;gap:.5rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap}
+.question__number{font-size:.75rem;color:var(--text-muted)}
+.pill{
+  display:inline-block;
+  padding:.15rem .6rem;
+  border-radius:999px;
+  font-size:.65rem;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.03em;
+}
+.pill--lvl1{background:rgba(108,138,255,.15);color:var(--lvl1)}
+.pill--lvl2{background:rgba(245,158,11,.15);color:var(--lvl2)}
+.pill--lvl3{background:rgba(239,68,68,.15);color:var(--lvl3)}
+.pill--category{background:var(--accent-dim);color:var(--accent)}
+.question__text{font-size:1rem;font-weight:500;margin-bottom:1rem;line-height:1.6}
+
+/* Options */
+.options{display:flex;flex-direction:column;gap:.5rem}
+.option{
+  display:flex;
+  align-items:flex-start;
+  gap:.75rem;
+  padding:.75rem 1rem;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:transparent;
+  color:var(--text);
+  font-size:.9rem;
+  font-family:'Inter',sans-serif;
+  text-align:left;
+  cursor:pointer;
+  transition:all .15s;
+  line-height:1.5;
+  width:100%;
+}
+.option:hover:not(.option--disabled){border-color:var(--accent);background:var(--accent-dim)}
+.option--disabled{cursor:default}
+.option--selected-correct{border-color:var(--correct);background:var(--correct-dim)}
+.option--selected-wrong{border-color:var(--wrong);background:var(--wrong-dim)}
+.option--reveal-correct{border-color:var(--correct);border-style:dashed}
+.option__marker{
+  flex-shrink:0;
+  width:1.5rem;
+  height:1.5rem;
+  border-radius:50%;
+  border:2px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:.7rem;
+  font-weight:600;
+  margin-top:.1rem;
+  transition:all .15s;
+}
+.option--selected-correct .option__marker{border-color:var(--correct);background:var(--correct);color:var(--surface)}
+.option--selected-wrong .option__marker{border-color:var(--wrong);background:var(--wrong);color:var(--surface)}
+.option--reveal-correct .option__marker{border-color:var(--correct);color:var(--correct)}
+
+/* Explanation */
+.explanation{
+  margin-top:1rem;
+  padding:1rem;
+  border-radius:8px;
+  background:rgba(108,138,255,.06);
+  border:1px solid rgba(108,138,255,.15);
+  font-size:.85rem;
+  color:var(--text-muted);
+  line-height:1.7;
+  display:none;
+}
+.explanation.visible{display:block}
+.explanation__label{font-weight:600;color:var(--accent);margin-bottom:.25rem}
+
+/* Footer */
+.footer{
+  text-align:center;
+  padding:2rem 0;
+  font-size:.75rem;
+  color:var(--text-muted);
+  border-top:1px solid var(--border);
+  margin-top:2rem;
+}
+
+@media(max-width:640px){
+  .container{padding:1rem}
+  .header__title{font-size:1.35rem}
+  .question{padding:1rem}
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="header">
+    <div class="header__badge">Review Quiz</div>
+    <p class="header__pr-number">__PR_NUMBER__</p>
+    <h1 class="header__title">__PR_TITLE__</h1>
+    <a class="header__link" href="__PR_URL__" target="_blank" rel="noopener">View Pull Request &rarr;</a>
+  </header>
+
+  <section class="context">
+    <h2 class="context__heading">PR Context</h2>
+    <div class="context__description">__PR_DESCRIPTION__</div>
+    <h3 class="context__heading" style="font-size:.85rem;margin-top:1rem">Changed Files</h3>
+    <ul class="context__files">
+      __CHANGED_FILES__
+    </ul>
+    <div class="context__issue" id="issueSection">__ISSUE_TITLE__</div>
+  </section>
+
+  <div class="controls">
+    <span class="controls__label">Filter:</span>
+    <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All</button>
+    <button class="filter-btn" data-filter="1" onclick="setFilter('1')">Level 1</button>
+    <button class="filter-btn" data-filter="2" onclick="setFilter('2')">Level 2</button>
+    <button class="filter-btn" data-filter="3" onclick="setFilter('3')">Level 3</button>
+  </div>
+
+  <div class="score-bar">
+    <span class="score-bar__label">Score</span>
+    <span class="score-bar__value" id="scoreValue">0 / 0</span>
+    <span class="score-bar__pct" id="scorePct"></span>
+  </div>
+
+  <main id="questionsContainer"></main>
+
+  <footer class="footer">
+    Generated by PR Review Quiz &middot; Powered by Claude
+  </footer>
+</div>
+
+<script>
+const QUESTIONS = __QUESTIONS_JSON__;
+
+const CATEGORY_LABELS = {
+  'design-decisions': 'Design Decision',
+  'architecture': 'Architecture',
+  'architecture-patterns': 'Architecture',
+  'logic-correctness': 'Logic & Correctness',
+  'logic': 'Logic & Correctness',
+  'convention-compliance': 'Convention',
+  'convention': 'Convention',
+  'impact-risk': 'Impact & Risk',
+  'impact': 'Impact & Risk',
+};
+
+let answered = {};
+let currentFilter = 'all';
+
+function categoryLabel(cat) {
+  return CATEGORY_LABELS[cat] || cat.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function levelClass(lvl) {
+  return 'pill--lvl' + lvl;
+}
+
+function renderQuestions() {
+  const container = document.getElementById('questionsContainer');
+  container.innerHTML = '';
+  const markers = ['A', 'B', 'C', 'D'];
+
+  QUESTIONS.forEach((q, qi) => {
+    if (currentFilter !== 'all' && String(q.level) !== currentFilter) return;
+
+    const div = document.createElement('div');
+    div.className = 'question';
+    div.id = 'q-' + qi;
+    if (answered[qi] !== undefined) {
+      div.classList.add(answered[qi] === q.correct ? 'answered-correct' : 'answered-wrong');
+    }
+
+    div.innerHTML = `
+      <div class="question__meta">
+        <span class="question__number">Q${qi + 1}</span>
+        <span class="pill ${levelClass(q.level)}">Level ${q.level}</span>
+        <span class="pill pill--category">${categoryLabel(q.category)}</span>
+      </div>
+      <p class="question__text">${escapeHtml(q.q)}</p>
+      <div class="options">
+        ${q.options.map((opt, oi) => {
+          let cls = 'option';
+          if (answered[qi] !== undefined) {
+            cls += ' option--disabled';
+            if (oi === answered[qi] && oi === q.correct) cls += ' option--selected-correct';
+            else if (oi === answered[qi] && oi !== q.correct) cls += ' option--selected-wrong';
+            else if (oi === q.correct) cls += ' option--reveal-correct';
+          }
+          return `<button class="${cls}" ${answered[qi] !== undefined ? 'disabled' : ''} onclick="answer(${qi},${oi})">
+            <span class="option__marker">${markers[oi]}</span>
+            <span>${escapeHtml(opt)}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="explanation ${answered[qi] !== undefined ? 'visible' : ''}" id="exp-${qi}">
+        <div class="explanation__label">Explanation</div>
+        <p>${escapeHtml(q.explanation)}</p>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+
+  updateScore();
+}
+
+function answer(qi, oi) {
+  if (answered[qi] !== undefined) return;
+  answered[qi] = oi;
+  renderQuestions();
+  // Smooth scroll to keep question in view
+  const el = document.getElementById('q-' + qi);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === f);
+  });
+  renderQuestions();
+}
+
+function updateScore() {
+  const total = Object.keys(answered).length;
+  const correct = Object.entries(answered).filter(([qi, oi]) => QUESTIONS[qi].correct === oi).length;
+  document.getElementById('scoreValue').textContent = correct + ' / ' + total;
+  document.getElementById('scorePct').textContent = total > 0 ? Math.round(correct / total * 100) + '%' : '';
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// Hide empty issue section
+if (!document.getElementById('issueSection').innerHTML.trim()) {
+  document.getElementById('issueSection').style.display = 'none';
+}
+
+renderQuestions();
+</script>
+</body>
+</html>

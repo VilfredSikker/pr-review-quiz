@@ -1,0 +1,78 @@
+name: "PR Review Quiz"
+description: "Generate a technical review questionnaire for PR reviewers"
+
+inputs:
+  anthropic_api_key:
+    description: "Anthropic API key"
+    required: true
+  github_token:
+    description: "GitHub token for API access"
+    required: true
+  pr_number:
+    description: "PR number to generate quiz for"
+    required: true
+  model:
+    description: "Claude model to use"
+    required: false
+    default: "claude-sonnet-4-20250514"
+  review_rules_path:
+    description: "Path to REVIEW.md or equivalent review rules file"
+    required: false
+    default: "REVIEW.md"
+  claude_md_path:
+    description: "Path to CLAUDE.md or equivalent coding standards file"
+    required: false
+    default: "CLAUDE.md"
+  question_count:
+    description: "Total number of questions to generate"
+    required: false
+    default: "12"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Generate quiz
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        INPUT_PR_NUMBER: ${{ inputs.pr_number }}
+        INPUT_REPO: ${{ github.repository }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_REVIEW_RULES_PATH: ${{ inputs.review_rules_path }}
+        INPUT_CLAUDE_MD_PATH: ${{ inputs.claude_md_path }}
+        INPUT_QUESTION_COUNT: ${{ inputs.question_count }}
+      run: node ${{ github.action_path }}/dist/index.js
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: review-quiz-pr-${{ inputs.pr_number }}
+        path: review-quiz.html
+        retention-days: 30
+
+    - name: Comment on PR
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        PR_NUMBER: ${{ inputs.pr_number }}
+        SERVER_URL: ${{ github.server_url }}
+        REPO: ${{ github.repository }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        ARTIFACT_URL="${SERVER_URL}/${REPO}/actions/runs/${RUN_ID}"
+        gh pr comment "$PR_NUMBER" --repo "$REPO" --body "$(cat <<EOF
+        **Review Quiz** — ready for download
+
+        A technical questionnaire has been generated based on this PR's changes. It tests your understanding of the design decisions, architecture choices, and logic behind the code.
+
+        [Download the quiz](${ARTIFACT_URL}) (under Artifacts)
+
+        Open the HTML file in your browser, answer the questions, then click to reveal the reasoning.
+        EOF
+        )"
