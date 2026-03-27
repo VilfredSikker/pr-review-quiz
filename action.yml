@@ -6,7 +6,7 @@ inputs:
     description: "Anthropic API key"
     required: true
   github_token:
-    description: "GitHub token for API access"
+    description: "GitHub token for API access. Required permissions: contents:read, pull-requests:write"
     required: true
   pr_number:
     description: "PR number to generate quiz for"
@@ -27,6 +27,11 @@ inputs:
     description: "Total number of questions to generate"
     required: false
     default: "12"
+
+outputs:
+  artifact-url:
+    description: "URL to the GitHub Actions run page where the quiz artifact can be downloaded"
+    value: ${{ steps.upload.outputs.artifact-url }}
 
 runs:
   using: "composite"
@@ -50,6 +55,7 @@ runs:
       run: node ${{ github.action_path }}/dist/index.js
 
     - name: Upload artifact
+      id: upload
       uses: actions/upload-artifact@v4
       with:
         name: review-quiz-pr-${{ inputs.pr_number }}

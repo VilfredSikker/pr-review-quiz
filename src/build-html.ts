@@ -32,7 +32,7 @@ export function buildHtml(
   const changedFilesHtml = prContext.changedFiles
     .map(
       (f) =>
-        `<li><a href="${escapeHtml(prContext.url)}/files#diff-${encodeURIComponent(f.filename)}" target="_blank" rel="noopener">${escapeHtml(f.filename)}</a> <span class="file-status file-status--${f.status}">${f.status}</span></li>`
+        `<li><a href="${escapeHtml(prContext.url)}/files#diff-${encodeURIComponent(f.filename)}" target="_blank" rel="noopener">${escapeHtml(f.filename)}</a> <span class="file-status file-status--${escapeHtml(f.status)}">${escapeHtml(f.status)}</span></li>`
     )
     .join("\n");
 
@@ -42,21 +42,14 @@ export function buildHtml(
 
   const questionsJson = JSON.stringify(questions);
 
-  // Validate JSON is parseable
-  try {
-    JSON.parse(questionsJson);
-  } catch (e) {
-    throw new Error(`Generated questions JSON is not valid: ${e}`);
-  }
-
   template = template
+    .replace(/__QUESTIONS_JSON__/g, questionsJson.replace(/</g, "\\u003c"))
     .replace(/__PR_NUMBER__/g, `PR #${prContext.number}`)
     .replace(/__PR_TITLE__/g, escapeHtml(prContext.title))
     .replace(/__PR_URL__/g, escapeHtml(prContext.url))
     .replace(/__PR_DESCRIPTION__/g, markdownToBasicHtml(escapeHtml(prContext.description || "No description provided.")))
     .replace(/__CHANGED_FILES__/g, changedFilesHtml)
-    .replace(/__ISSUE_TITLE__/g, issueHtml)
-    .replace(/__QUESTIONS_JSON__/g, questionsJson.replace(/</g, "\\u003c"));
+    .replace(/__ISSUE_TITLE__/g, issueHtml);
 
   fs.writeFileSync(outputPath, template, "utf-8");
   console.log(`Quiz written to ${outputPath}`);

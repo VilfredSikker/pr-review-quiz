@@ -65,7 +65,8 @@ async function main() {
     );
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";
-    console.warn(`First attempt failed: ${message}. Retrying...`);
+    const safeMessage = message.slice(0, 200).replace(/sk-ant-[^\s]*/g, '[REDACTED]');
+    console.warn(`First attempt failed: ${safeMessage}. Retrying...`);
     questions = await generateQuestions(
       anthropic,
       prContext,
@@ -84,6 +85,7 @@ async function main() {
 
 main().catch((err) => {
   const message = err instanceof Error ? err.message : "Unknown error";
-  console.error("Fatal error:", message);
+  const safeMessage = message.slice(0, 200).replace(/sk-ant-[^\s]*/g, '[REDACTED]');
+  console.error("Fatal error:", safeMessage);
   process.exit(1);
 });

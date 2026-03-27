@@ -13787,8 +13787,16 @@ async function generateQuestions(anthropic, prContext, model, questionCount, rev
   const claudeMdContent = readFileIfExists(claudeMdPath);
   const reviewMdContent = readFileIfExists(reviewRulesPath);
   const fileList = prContext.changedFiles.map((f2) => `- ${f2.filename} (${f2.status}, ${f2.changes} changes)`).join("\n");
-  const prompt = promptTemplate.replace(/\{\{pr_title\}\}/g, prContext.title).replace(/\{\{pr_description\}\}/g, prContext.description || "No description provided.").replace(/\{\{issue_body\}\}/g, prContext.issueTitle ? `${prContext.issueTitle}
-${prContext.issueUrl}` : "No linked issue.").replace(/\{\{file_list\}\}/g, fileList).replace(/\{\{claude_md_content\}\}/g, claudeMdContent || "No project standards file found.").replace(/\{\{review_md_content\}\}/g, reviewMdContent || "No review rules file found.").replace(/\{\{diff\}\}/g, prContext.diff).replace(/\{\{question_count\}\}/g, String(questionCount));
+  const prompt = promptTemplate.replace(/\{\{pr_title\}\}/g, `<pr_title>
+${prContext.title}
+</pr_title>`).replace(/\{\{pr_description\}\}/g, `<pr_description>
+${prContext.description || "No description provided."}
+</pr_description>`).replace(/\{\{issue_body\}\}/g, prContext.issueTitle ? `<issue_body>
+${prContext.issueTitle}
+${prContext.issueUrl}
+</issue_body>` : "No linked issue.").replace(/\{\{file_list\}\}/g, fileList).replace(/\{\{claude_md_content\}\}/g, claudeMdContent || "No project standards file found.").replace(/\{\{review_md_content\}\}/g, reviewMdContent || "No review rules file found.").replace(/\{\{diff\}\}/g, `<diff>
+${prContext.diff}
+</diff>`).replace(/\{\{question_count\}\}/g, String(questionCount));
   const response = await anthropic.messages.create({
     model,
     max_tokens: 8192,
@@ -13798,7 +13806,7 @@ ${prContext.issueUrl}` : "No linked issue.").replace(/\{\{file_list\}\}/g, fileL
   return parseQuestions(text, questionCount);
 }
 function parseQuestions(text, expectedCount) {
-  const jsonMatch = text.match(/\[[\s\S]*\]/);
+  const jsonMatch = text.match(/\[[\s\S]*?\]/);
   if (!jsonMatch) {
     throw new Error("Claude response did not contain a JSON array");
   }
@@ -13843,16 +13851,11 @@ function markdownToBasicHtml(md) {
 function buildHtml(templatePath, questions, prContext, outputPath) {
   let template = fs3.readFileSync(templatePath, "utf-8");
   const changedFilesHtml = prContext.changedFiles.map(
-    (f2) => `<li><a href="${escapeHtml(prContext.url)}/files#diff-${encodeURIComponent(f2.filename)}" target="_blank" rel="noopener">${escapeHtml(f2.filename)}</a> <span class="file-status file-status--${f2.status}">${f2.status}</span></li>`
+    (f2) => `<li><a href="${escapeHtml(prContext.url)}/files#diff-${encodeURIComponent(f2.filename)}" target="_blank" rel="noopener">${escapeHtml(f2.filename)}</a> <span class="file-status file-status--${escapeHtml(f2.status)}">${escapeHtml(f2.status)}</span></li>`
   ).join("\n");
   const issueHtml = prContext.issueTitle ? `<a href="${escapeHtml(prContext.issueUrl)}" target="_blank" rel="noopener">${escapeHtml(prContext.issueTitle)}</a>` : "";
   const questionsJson = JSON.stringify(questions);
-  try {
-    JSON.parse(questionsJson);
-  } catch (e2) {
-    throw new Error(`Generated questions JSON is not valid: ${e2}`);
-  }
-  template = template.replace(/__PR_NUMBER__/g, `PR #${prContext.number}`).replace(/__PR_TITLE__/g, escapeHtml(prContext.title)).replace(/__PR_URL__/g, escapeHtml(prContext.url)).replace(/__PR_DESCRIPTION__/g, markdownToBasicHtml(escapeHtml(prContext.description || "No description provided."))).replace(/__CHANGED_FILES__/g, changedFilesHtml).replace(/__ISSUE_TITLE__/g, issueHtml).replace(/__QUESTIONS_JSON__/g, questionsJson.replace(/</g, "\\u003c"));
+  template = template.replace(/__QUESTIONS_JSON__/g, questionsJson.replace(/</g, "\\u003c")).replace(/__PR_NUMBER__/g, `PR #${prContext.number}`).replace(/__PR_TITLE__/g, escapeHtml(prContext.title)).replace(/__PR_URL__/g, escapeHtml(prContext.url)).replace(/__PR_DESCRIPTION__/g, markdownToBasicHtml(escapeHtml(prContext.description || "No description provided."))).replace(/__CHANGED_FILES__/g, changedFilesHtml).replace(/__ISSUE_TITLE__/g, issueHtml);
   fs3.writeFileSync(outputPath, template, "utf-8");
   console.log(`Quiz written to ${outputPath}`);
 }
@@ -13908,7 +13911,8 @@ async function main() {
     );
   } catch (e2) {
     const message = e2 instanceof Error ? e2.message : "Unknown error";
-    console.warn(`First attempt failed: ${message}. Retrying...`);
+    const safeMessage = message.slice(0, 200).replace(/sk-ant-[^\s]*/g, "[REDACTED]");
+    console.warn(`First attempt failed: ${safeMessage}. Retrying...`);
     questions = await generateQuestions(
       anthropic,
       prContext,
@@ -13924,7 +13928,8 @@ async function main() {
 }
 main().catch((err) => {
   const message = err instanceof Error ? err.message : "Unknown error";
-  console.error("Fatal error:", message);
+  const safeMessage = message.slice(0, 200).replace(/sk-ant-[^\s]*/g, "[REDACTED]");
+  console.error("Fatal error:", safeMessage);
   process.exit(1);
 });
 /*! Bundled license information:

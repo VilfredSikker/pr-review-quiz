@@ -362,10 +362,10 @@ function setFilter(f) {
 }
 
 function updateScore() {
-  const total = Object.keys(answered).length;
+  const answered_count = Object.keys(answered).length;
   const correct = Object.entries(answered).filter(([qi, oi]) => QUESTIONS[qi].correct === oi).length;
-  document.getElementById('scoreValue').textContent = correct + ' / ' + total;
-  document.getElementById('scorePct').textContent = total > 0 ? Math.round(correct / total * 100) + '%' : '';
+  document.getElementById('scoreValue').textContent = correct + ' / ' + QUESTIONS.length + ' correct (' + answered_count + ' of ' + QUESTIONS.length + ' answered)';
+  document.getElementById('scorePct').textContent = answered_count > 0 ? Math.round(correct / answered_count * 100) + '%' : '';
 }
 
 function escapeHtml(s) {

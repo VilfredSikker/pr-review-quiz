@@ -153,13 +153,13 @@ export async function generateQuestions(
     .join("\n");
 
   const prompt = promptTemplate
-    .replace(/\{\{pr_title\}\}/g, prContext.title)
-    .replace(/\{\{pr_description\}\}/g, prContext.description || "No description provided.")
-    .replace(/\{\{issue_body\}\}/g, prContext.issueTitle ? `${prContext.issueTitle}\n${prContext.issueUrl}` : "No linked issue.")
+    .replace(/\{\{pr_title\}\}/g, `<pr_title>\n${prContext.title}\n</pr_title>`)
+    .replace(/\{\{pr_description\}\}/g, `<pr_description>\n${prContext.description || "No description provided."}\n</pr_description>`)
+    .replace(/\{\{issue_body\}\}/g, prContext.issueTitle ? `<issue_body>\n${prContext.issueTitle}\n${prContext.issueUrl}\n</issue_body>` : "No linked issue.")
     .replace(/\{\{file_list\}\}/g, fileList)
     .replace(/\{\{claude_md_content\}\}/g, claudeMdContent || "No project standards file found.")
     .replace(/\{\{review_md_content\}\}/g, reviewMdContent || "No review rules file found.")
-    .replace(/\{\{diff\}\}/g, prContext.diff)
+    .replace(/\{\{diff\}\}/g, `<diff>\n${prContext.diff}\n</diff>`)
     .replace(/\{\{question_count\}\}/g, String(questionCount));
 
   const response = await anthropic.messages.create({
@@ -178,7 +178,7 @@ export async function generateQuestions(
 
 function parseQuestions(text: string, expectedCount: number): Question[] {
   // Extract JSON array from response (might be wrapped in markdown code blocks)
-  const jsonMatch = text.match(/\[[\s\S]*\]/);
+  const jsonMatch = text.match(/\[[\s\S]*?\]/);
   if (!jsonMatch) {
     throw new Error("Claude response did not contain a JSON array");
   }
