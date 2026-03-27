@@ -53,16 +53,16 @@ export async function fetchPRContext(
 ): Promise<PRContext> {
   const [prResponse, filesResponse] = await Promise.all([
     octokit.pulls.get({ owner, repo, pull_number: prNumber }),
-    octokit.pulls.listFiles({
+    octokit.paginate(octokit.pulls.listFiles, {
       owner,
       repo,
       pull_number: prNumber,
-      per_page: 300,
+      per_page: 100,
     }),
   ]);
 
   const pr = prResponse.data;
-  const files = filesResponse.data;
+  const files = filesResponse;
 
   // Fetch diff
   const diffResponse = await octokit.pulls.get({
@@ -153,13 +153,13 @@ export async function generateQuestions(
     .join("\n");
 
   const prompt = promptTemplate
-    .replace("{{pr_title}}", prContext.title)
-    .replace("{{pr_description}}", prContext.description || "No description provided.")
-    .replace("{{issue_body}}", prContext.issueTitle ? `${prContext.issueTitle}\n${prContext.issueUrl}` : "No linked issue.")
-    .replace("{{file_list}}", fileList)
-    .replace("{{claude_md_content}}", claudeMdContent || "No project standards file found.")
-    .replace("{{review_md_content}}", reviewMdContent || "No review rules file found.")
-    .replace("{{diff}}", prContext.diff)
+    .replace(/\{\{pr_title\}\}/g, prContext.title)
+    .replace(/\{\{pr_description\}\}/g, prContext.description || "No description provided.")
+    .replace(/\{\{issue_body\}\}/g, prContext.issueTitle ? `${prContext.issueTitle}\n${prContext.issueUrl}` : "No linked issue.")
+    .replace(/\{\{file_list\}\}/g, fileList)
+    .replace(/\{\{claude_md_content\}\}/g, claudeMdContent || "No project standards file found.")
+    .replace(/\{\{review_md_content\}\}/g, reviewMdContent || "No review rules file found.")
+    .replace(/\{\{diff\}\}/g, prContext.diff)
     .replace(/\{\{question_count\}\}/g, String(questionCount));
 
   const response = await anthropic.messages.create({

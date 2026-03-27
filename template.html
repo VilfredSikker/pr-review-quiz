@@ -315,7 +315,7 @@ function renderQuestions() {
       <div class="question__meta">
         <span class="question__number">Q${qi + 1}</span>
         <span class="pill ${levelClass(q.level)}">Level ${q.level}</span>
-        <span class="pill pill--category">${categoryLabel(q.category)}</span>
+        <span class="pill pill--category">${escapeHtml(categoryLabel(q.category))}</span>
       </div>
       <p class="question__text">${escapeHtml(q.q)}</p>
       <div class="options">

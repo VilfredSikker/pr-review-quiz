@@ -13682,6 +13682,7 @@ var Octokit2 = Octokit.plugin(requestLog, legacyRestEndpointMethods, paginateRes
 );
 
 // src/index.ts
+import * as fs4 from "node:fs";
 import * as path from "node:path";
 
 // src/generate-quiz.ts
@@ -13708,15 +13709,15 @@ function findLinkedIssueNumber(body) {
 async function fetchPRContext(octokit, owner, repo, prNumber) {
   const [prResponse, filesResponse] = await Promise.all([
     octokit.pulls.get({ owner, repo, pull_number: prNumber }),
-    octokit.pulls.listFiles({
+    octokit.paginate(octokit.pulls.listFiles, {
       owner,
       repo,
       pull_number: prNumber,
-      per_page: 300
+      per_page: 100
     })
   ]);
   const pr2 = prResponse.data;
-  const files = filesResponse.data;
+  const files = filesResponse;
   const diffResponse = await octokit.pulls.get({
     owner,
     repo,
@@ -13786,8 +13787,8 @@ async function generateQuestions(anthropic, prContext, model, questionCount, rev
   const claudeMdContent = readFileIfExists(claudeMdPath);
   const reviewMdContent = readFileIfExists(reviewRulesPath);
   const fileList = prContext.changedFiles.map((f2) => `- ${f2.filename} (${f2.status}, ${f2.changes} changes)`).join("\n");
-  const prompt = promptTemplate.replace("{{pr_title}}", prContext.title).replace("{{pr_description}}", prContext.description || "No description provided.").replace("{{issue_body}}", prContext.issueTitle ? `${prContext.issueTitle}
-${prContext.issueUrl}` : "No linked issue.").replace("{{file_list}}", fileList).replace("{{claude_md_content}}", claudeMdContent || "No project standards file found.").replace("{{review_md_content}}", reviewMdContent || "No review rules file found.").replace("{{diff}}", prContext.diff).replace(/\{\{question_count\}\}/g, String(questionCount));
+  const prompt = promptTemplate.replace(/\{\{pr_title\}\}/g, prContext.title).replace(/\{\{pr_description\}\}/g, prContext.description || "No description provided.").replace(/\{\{issue_body\}\}/g, prContext.issueTitle ? `${prContext.issueTitle}
+${prContext.issueUrl}` : "No linked issue.").replace(/\{\{file_list\}\}/g, fileList).replace(/\{\{claude_md_content\}\}/g, claudeMdContent || "No project standards file found.").replace(/\{\{review_md_content\}\}/g, reviewMdContent || "No review rules file found.").replace(/\{\{diff\}\}/g, prContext.diff).replace(/\{\{question_count\}\}/g, String(questionCount));
   const response = await anthropic.messages.create({
     model,
     max_tokens: 8192,
@@ -13847,11 +13848,11 @@ function buildHtml(templatePath, questions, prContext, outputPath) {
   const issueHtml = prContext.issueTitle ? `<a href="${escapeHtml(prContext.issueUrl)}" target="_blank" rel="noopener">${escapeHtml(prContext.issueTitle)}</a>` : "";
   const questionsJson = JSON.stringify(questions);
   try {
-    new Function("return " + questionsJson);
+    JSON.parse(questionsJson);
   } catch (e2) {
-    throw new Error(`Generated questions JSON is not valid JS: ${e2}`);
+    throw new Error(`Generated questions JSON is not valid: ${e2}`);
   }
-  template = template.replace(/__PR_NUMBER__/g, `PR #${prContext.number}`).replace(/__PR_TITLE__/g, escapeHtml(prContext.title)).replace(/__PR_URL__/g, escapeHtml(prContext.url)).replace(/__PR_DESCRIPTION__/g, markdownToBasicHtml(prContext.description || "No description provided.")).replace(/__CHANGED_FILES__/g, changedFilesHtml).replace(/__ISSUE_TITLE__/g, issueHtml).replace(/__QUESTIONS_JSON__/g, questionsJson);
+  template = template.replace(/__PR_NUMBER__/g, `PR #${prContext.number}`).replace(/__PR_TITLE__/g, escapeHtml(prContext.title)).replace(/__PR_URL__/g, escapeHtml(prContext.url)).replace(/__PR_DESCRIPTION__/g, markdownToBasicHtml(escapeHtml(prContext.description || "No description provided."))).replace(/__CHANGED_FILES__/g, changedFilesHtml).replace(/__ISSUE_TITLE__/g, issueHtml).replace(/__QUESTIONS_JSON__/g, questionsJson.replace(/</g, "\\u003c"));
   fs3.writeFileSync(outputPath, template, "utf-8");
   console.log(`Quiz written to ${outputPath}`);
 }
@@ -13866,6 +13867,9 @@ async function main() {
   const reviewRulesPath = process.env.INPUT_REVIEW_RULES_PATH || "REVIEW.md";
   const claudeMdPath = process.env.INPUT_CLAUDE_MD_PATH || "CLAUDE.md";
   const questionCount = parseInt(process.env.INPUT_QUESTION_COUNT || "12", 10);
+  if (!questionCount || isNaN(questionCount) || questionCount < 1 || questionCount > 50) {
+    throw new Error("INPUT_QUESTION_COUNT must be a number between 1 and 50");
+  }
   if (!anthropicApiKey) throw new Error("ANTHROPIC_API_KEY is required");
   if (!githubToken) throw new Error("GITHUB_TOKEN is required");
   if (!prNumber || isNaN(prNumber)) throw new Error("INPUT_PR_NUMBER is required");
@@ -13877,7 +13881,12 @@ async function main() {
   console.log(`Fetching PR #${prNumber} from ${repo}...`);
   const prContext = await fetchPRContext(octokit, owner, repoName, prNumber);
   if (prContext.diff.trim().length === 0) {
-    console.log("PR has no diff \u2014 nothing to generate a quiz for.");
+    console.log("PR has no diff \u2014 writing placeholder quiz.");
+    fs4.writeFileSync(
+      "review-quiz.html",
+      `<!DOCTYPE html><html><head><meta charset="utf-8"><title>PR Review Quiz</title></head><body><h1>No Changes</h1><p>PR #${prContext.number} has no diff \u2014 nothing to generate a quiz for.</p></body></html>`,
+      "utf-8"
+    );
     process.exit(0);
   }
   console.log(
@@ -13898,7 +13907,8 @@ async function main() {
       promptTemplatePath
     );
   } catch (e2) {
-    console.warn(`First attempt failed: ${e2}. Retrying with stricter prompt...`);
+    const message = e2 instanceof Error ? e2.message : "Unknown error";
+    console.warn(`First attempt failed: ${message}. Retrying...`);
     questions = await generateQuestions(
       anthropic,
       prContext,
@@ -13913,7 +13923,8 @@ async function main() {
   buildHtml(templateHtmlPath, questions, prContext, "review-quiz.html");
 }
 main().catch((err) => {
-  console.error("Fatal error:", err);
+  const message = err instanceof Error ? err.message : "Unknown error";
+  console.error("Fatal error:", message);
   process.exit(1);
 });
 /*! Bundled license information:

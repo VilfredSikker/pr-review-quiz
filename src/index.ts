@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Octokit } from "@octokit/rest";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import { fetchPRContext, generateQuestions } from "./generate-quiz.js";
 import { buildHtml } from "./build-html.js";
@@ -13,6 +14,10 @@ async function main() {
   const reviewRulesPath = process.env.INPUT_REVIEW_RULES_PATH || "REVIEW.md";
   const claudeMdPath = process.env.INPUT_CLAUDE_MD_PATH || "CLAUDE.md";
   const questionCount = parseInt(process.env.INPUT_QUESTION_COUNT || "12", 10);
+
+  if (!questionCount || isNaN(questionCount) || questionCount < 1 || questionCount > 50) {
+    throw new Error("INPUT_QUESTION_COUNT must be a number between 1 and 50");
+  }
 
   if (!anthropicApiKey) throw new Error("ANTHROPIC_API_KEY is required");
   if (!githubToken) throw new Error("GITHUB_TOKEN is required");
@@ -29,7 +34,12 @@ async function main() {
   const prContext = await fetchPRContext(octokit, owner, repoName, prNumber);
 
   if (prContext.diff.trim().length === 0) {
-    console.log("PR has no diff — nothing to generate a quiz for.");
+    console.log("PR has no diff — writing placeholder quiz.");
+    fs.writeFileSync(
+      "review-quiz.html",
+      `<!DOCTYPE html><html><head><meta charset="utf-8"><title>PR Review Quiz</title></head><body><h1>No Changes</h1><p>PR #${prContext.number} has no diff — nothing to generate a quiz for.</p></body></html>`,
+      "utf-8"
+    );
     process.exit(0);
   }
 
@@ -54,7 +64,8 @@ async function main() {
       promptTemplatePath
     );
   } catch (e) {
-    console.warn(`First attempt failed: ${e}. Retrying with stricter prompt...`);
+    const message = e instanceof Error ? e.message : "Unknown error";
+    console.warn(`First attempt failed: ${message}. Retrying...`);
     questions = await generateQuestions(
       anthropic,
       prContext,
@@ -72,6 +83,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Fatal error:", err);
+  const message = err instanceof Error ? err.message : "Unknown error";
+  console.error("Fatal error:", message);
   process.exit(1);
 });
